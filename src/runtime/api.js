@@ -58,3 +58,26 @@ export async function listFiles(runId) {
 export async function readFileContent(runId, filePath) {
   return parse(await fetch(`${BASE}/runs/${runId}/files/content?path=${encodeURIComponent(filePath)}`));
 }
+
+/** Start the live preview for a run. → { status, command, url, hostPort } */
+export async function startPreview(runId, command) {
+  const res = await fetch(`${BASE}/runs/${runId}/preview`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(command ? { command } : {}),
+  });
+  return parse(res);
+}
+
+/** Poll preview status/logs. → { status, command, url, logsTail, error? } */
+export async function getPreview(runId) {
+  return parse(await fetch(`${BASE}/runs/${runId}/preview`));
+}
+
+/** Stop the preview. → { status: "stopped" } */
+export async function stopPreview(runId) {
+  return parse(await fetch(`${BASE}/runs/${runId}/preview`, { method: "DELETE" }));
+}
+
+/** Same-origin iframe src for the running preview. */
+export const PREVIEW_URL = `${BASE}/preview/`;

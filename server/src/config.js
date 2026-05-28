@@ -36,6 +36,13 @@ export const config = {
   // --- HTTP ---
   httpPort: Number(process.env.AGENT_HTTP_PORT || 8787),
 
+  // --- Live preview (Phase 4) ---
+  previewImage: process.env.PREVIEW_IMAGE || "node:20-alpine",
+  previewContainerPort: Number(process.env.PREVIEW_CONTAINER_PORT || 3000),
+  previewStartTimeoutMs: Number(process.env.PREVIEW_START_TIMEOUT_MS || 30000),
+  previewMaxLifetimeMs: Number(process.env.PREVIEW_MAX_LIFETIME_MS || 1800000),
+  previewNamePrefix: "talentcore-preview-",
+
   // Safety cap for read_file (bytes)
   maxReadBytes: Number(process.env.AGENT_MAX_READ_BYTES || 1_000_000),
 };
