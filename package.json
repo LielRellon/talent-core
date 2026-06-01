@@ -11,7 +11,8 @@
     "start:server": "node --env-file=.env server/src/http/server.js",
     "agent": "node --env-file=.env server/src/cli.js",
     "test:server": "node --test \"server/test/**/*.test.js\"",
-    "test:ui": "vitest run"
+    "test:ui": "vitest run",
+    "build:ext": "cd extension && npm install --no-fund --no-audit && node esbuild.config.js && npx @vscode/vsce package --out talentcore.vsix"
   },
   "dependencies": {
     "react": "^19.2.6",

@@ -16,6 +16,11 @@ dist-ssr
 runs/
 .worktrees/
 
+# VS Code extension build artifacts
+extension/out/
+extension/node_modules/
+extension/*.vsix
+
 # Environment variables (secrets — never commit)
 .env
 .env.local

@@ -1,0 +1,68 @@
+{
+  "name": "talentcore-vscode",
+  "displayName": "Talent Core",
+  "description": "Drive Talent Core's autonomous agent visibly inside VS Code.",
+  "version": "0.1.0",
+  "publisher": "lielrellon",
+  "private": true,
+  "type": "module",
+  "engines": { "vscode": "^1.85.0", "node": ">=18" },
+  "categories": ["AI", "Other"],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onView:talentcore.sidebar",
+    "onCommand:talentcore.start",
+    "onCommand:talentcore.stop",
+    "onCommand:talentcore.reopen"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "talentcore",
+          "title": "Talent Core",
+          "icon": "icons/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "talentcore": [
+        { "type": "webview", "id": "talentcore.sidebar", "name": "Run Console" }
+      ]
+    },
+    "commands": [
+      { "command": "talentcore.start", "title": "Talent Core: Start a run" },
+      { "command": "talentcore.stop", "title": "Talent Core: Stop watching the active run" },
+      { "command": "talentcore.reopen", "title": "Talent Core: Reopen a finished run" }
+    ],
+    "configuration": {
+      "title": "Talent Core",
+      "properties": {
+        "talentcore.backendUrl": {
+          "type": "string",
+          "default": "http://localhost:8787",
+          "description": "Local backend URL for the Talent Core agent runtime."
+        },
+        "talentcore.typingSpeed": {
+          "type": "number",
+          "default": 8,
+          "description": "Characters revealed per animation tick when the agent writes a file."
+        },
+        "talentcore.showTerminal": {
+          "type": "boolean",
+          "default": true,
+          "description": "Auto-show the Talent Core terminal when the agent runs its first command."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.config.js",
+    "test": "node --test test"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.0.0",
+    "esbuild": "^0.24.0"
+  }
+}
