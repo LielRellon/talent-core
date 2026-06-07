@@ -10,6 +10,7 @@ import ApprovalPrompt from "./ApprovalPrompt.jsx";
 import ResultPanel from "./ResultPanel.jsx";
 import FileExplorer from "./FileExplorer.jsx";
 import FileViewer from "./FileViewer.jsx";
+import PreviewPanel from "./PreviewPanel.jsx";
 import "./console.css";
 
 const LAST_RUN_KEY = "talentcore:lastRunId";
@@ -52,6 +53,7 @@ export default function RunConsole() {
 
   // A manual click always shows full current content (interrupts any animation, FR-010).
   const onSelectFile = (path) => setSelected({ path, mode: "fetch" });
+  const [rightTab, setRightTab] = useState("files"); // "files" | "preview"
 
   const lastRun = (() => { try { return localStorage.getItem(LAST_RUN_KEY); } catch { return null; } })();
   const isIdle = state.status === "idle";
@@ -100,18 +102,28 @@ export default function RunConsole() {
               <RunTimeline events={state.events} />
             </div>
             <div className="pane pane-files">
-              <FileExplorer
-                files={state.files}
-                selectedPath={selected?.path || null}
-                currentlyWriting={state.currentlyWriting}
-                onSelect={onSelectFile}
-              />
-              <FileViewer
-                runId={state.runId}
-                path={selected?.path || null}
-                mode={selected?.mode || "fetch"}
-                animateContent={selected ? state.files[selected.path]?.lastWriteContent : null}
-              />
+              <div className="pane-tabs">
+                <button className={rightTab === "files" ? "is-active" : ""} onClick={() => setRightTab("files")}>Files</button>
+                <button className={rightTab === "preview" ? "is-active" : ""} onClick={() => setRightTab("preview")}>Preview</button>
+              </div>
+              {rightTab === "files" ? (
+                <>
+                  <FileExplorer
+                    files={state.files}
+                    selectedPath={selected?.path || null}
+                    currentlyWriting={state.currentlyWriting}
+                    onSelect={onSelectFile}
+                  />
+                  <FileViewer
+                    runId={state.runId}
+                    path={selected?.path || null}
+                    mode={selected?.mode || "fetch"}
+                    animateContent={selected ? state.files[selected.path]?.lastWriteContent : null}
+                  />
+                </>
+              ) : (
+                <PreviewPanel runId={state.runId} />
+              )}
             </div>
           </div>
 

@@ -11,6 +11,8 @@ import { config } from "../config.js";
 import { startRun, getRun, decideApproval } from "../run/manager.js";
 import { replay, runExists, readResult } from "../events/store.js";
 import { locateWorktree, listFiles, readFile, WorkspaceUnavailableError, OutsideWorkspaceError } from "../files/workspaceFiles.js";
+import { startPreview, stopPreview, getPreview, currentHostPort, sweepOrphans, stopAll } from "../preview/manager.js";
+import { proxyTo } from "../preview/proxy.js";
 
 function send(res, status, body) {
   res.writeHead(status, { "Content-Type": "application/json" });
@@ -39,6 +41,7 @@ export function createServer() {
       if (req.method === "POST" && parts.length === 1 && parts[0] === "runs") {
         const body = await readBody(req);
         if (!body.personaId || !body.task) return send(res, 400, { error: "invalid_request", detail: "personaId and task required" });
+        await stopAll(); // tear down any preview from a previous run before starting a new one
         try {
           const { runId } = startRun({
             personaId: body.personaId,
@@ -94,6 +97,32 @@ export function createServer() {
           if (e.code === "ENOENT") return send(res, 404, { error: "not_found" });
           throw e;
         }
+      }
+
+      // /preview/* — reverse-proxy to the running preview container (iframe target)
+      if (parts[0] === "preview") {
+        const port = currentHostPort();
+        if (!port) return send(res, 503, { error: "no_preview_running" });
+        const rest = url.pathname.replace(/^\/preview/, "") || "/";
+        return proxyTo(req, res, port, rest + url.search);
+      }
+
+      // POST /runs/:id/preview — start (human action); GET — status; DELETE — stop
+      if (parts.length === 3 && parts[0] === "runs" && parts[2] === "preview") {
+        const runId = parts[1];
+        if (req.method === "POST") {
+          const body = await readBody(req);
+          try {
+            const r = await startPreview(runId, { command: body.command });
+            return send(res, 200, r);
+          } catch (e) {
+            if (e.code === "no_start_command") return send(res, 400, { error: "no_start_command" });
+            if (e instanceof WorkspaceUnavailableError) return send(res, 404, { error: "workspace_unavailable" });
+            throw e;
+          }
+        }
+        if (req.method === "GET") return send(res, 200, getPreview());
+        if (req.method === "DELETE") return send(res, 200, await stopPreview());
       }
 
       // GET /runs/:id/events  (SSE)
@@ -161,7 +190,13 @@ function isTerminal(status) {
 // Run directly: `node server/src/http/server.js`. Compare via pathToFileURL so the
 // entrypoint check works on Windows (file:///C:/…) as well as macOS/Linux (file:///…).
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  createServer().listen(config.httpPort, () => {
+  sweepOrphans().catch(() => {}); // clear any preview containers left by a prior process
+  const server = createServer();
+  server.listen(config.httpPort, () => {
     console.log(`agent runtime HTTP server on :${config.httpPort}`);
   });
+  // Guaranteed teardown: never leave a preview container orphaned on shutdown.
+  const shutdown = () => { stopAll().finally(() => process.exit(0)); };
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
 }

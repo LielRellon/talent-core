@@ -1,0 +1,14 @@
+[
+  { "id": "pm",  "name": "Marcus Reid",   "role": "Project Manager",         "dept": "Management" },
+  { "id": "sfe", "name": "Lena Park",     "role": "Software Engineer",       "dept": "Engineering" },
+  { "id": "sfd", "name": "Jordan Voss",   "role": "Senior Fullstack Developer", "dept": "Engineering" },
+  { "id": "sad", "name": "Ravi Sharma",   "role": "Senior Android Developer", "dept": "Engineering" },
+  { "id": "sio", "name": "Chloe Tan",     "role": "Senior iOS Developer",     "dept": "Engineering" },
+  { "id": "qa",  "name": "Derek Owens",   "role": "QA Engineer",             "dept": "Engineering" },
+  { "id": "hr",  "name": "Sophia Lane",   "role": "HR & Recruiter",          "dept": "People" },
+  { "id": "cs",  "name": "Ethan Brooks",  "role": "Customer Support Agent",  "dept": "Support" },
+  { "id": "re",  "name": "Nina Okafor",   "role": "Researcher",              "dept": "Strategy" },
+  { "id": "smm", "name": "Kai Monroe",    "role": "Social Media Manager",    "dept": "Marketing" },
+  { "id": "mkt", "name": "Isabelle Cruz", "role": "Marketing Manager",       "dept": "Marketing" },
+  { "id": "acc", "name": "Felix Grant",   "role": "Accountant",              "dept": "Finance" }
+]

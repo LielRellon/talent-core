@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "module": "node16",
+    "target": "es2022",
+    "checkJs": false,
+    "lib": ["es2022"],
+    "types": ["vscode"]
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "out", "test"]
+}

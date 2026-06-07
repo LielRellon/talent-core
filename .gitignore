@@ -19,6 +19,11 @@ runs/
 # CRM / business-state store (local data — leads, conversations, jobs)
 data/
 
+# VS Code extension build artifacts
+extension/out/
+extension/node_modules/
+extension/*.vsix
+
 # Environment variables (secrets — never commit)
 .env
 .env.local
