@@ -17,10 +17,13 @@ export function resolveModelChoice(choice) {
  * In "auto", a 429 rate-limit transparently switches the run to the fast model.
  * @returns {{ complete(messages) => Promise<{ message, usage }>, currentModel: () => string }}
  */
-export function createGroqLLM({ apiKey = config.groqApiKey, modelChoice = config.defaultModelChoice, fetchImpl = fetch } = {}) {
+export function createGroqLLM({ apiKey = config.groqApiKey, modelChoice = config.defaultModelChoice, fetchImpl = fetch, tools } = {}) {
   const resolved = resolveModelChoice(modelChoice);
   let model = resolved.model;
   let canFallback = resolved.autoFallback;
+  // Tool definitions this client offers. Defaults to all tools; the run manager passes a
+  // persona-scoped subset. An empty set means a no-tools (text-only) persona.
+  const toolDefs = tools || toolsForLLM();
 
   return {
     currentModel: () => model,
@@ -34,10 +37,16 @@ export function createGroqLLM({ apiKey = config.groqApiKey, modelChoice = config
       // fast model once and retries (balances quality with staying under rate limits).
       const maxAttempts = 5;
       for (let attempt = 1; ; attempt++) {
+        const body = { model, messages, max_tokens: 1024 };
+        // Only advertise tools when the persona has any — Groq rejects an empty tools array.
+        if (toolDefs.length) {
+          body.tools = toolDefs;
+          body.tool_choice = "auto";
+        }
         const res = await fetchImpl(`${config.groqBaseUrl}/chat/completions`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-          body: JSON.stringify({ model, messages, tools: toolsForLLM(), tool_choice: "auto", max_tokens: 1024 }),
+          body: JSON.stringify(body),
         });
         if (res.ok) {
           const data = await res.json();

@@ -20,10 +20,51 @@ export const config = {
   // --- Storage locations ---
   runsDir: process.env.RUNS_DIR || path.join(REPO_ROOT, "runs"),
   worktreesDir: process.env.WORKTREES_DIR || path.join(REPO_ROOT, ".worktrees"),
+  // Durable business state (leads/conversations/jobs/tasks/notifications). File-backed
+  // for now; the CRM repository API hides the storage so it can become SQLite/a real DB later.
+  dataDir: process.env.DATA_DIR || path.join(REPO_ROOT, "data"),
 
   // --- Sandbox (Docker) ---
   dockerImage: process.env.AGENT_DOCKER_IMAGE || "node:20-alpine",
   commandTimeoutMs: Number(process.env.AGENT_COMMAND_TIMEOUT_MS || 120000),
+
+  // --- Discovery (Phase B): web_fetch egress policy ---
+  // Allow-list of hosts the web_fetch tool may reach (suffix match incl. subdomains).
+  // Seeded with legitimate, automation-friendly public job feeds/APIs. Override via env.
+  discoveryAllowlist: (
+    process.env.DISCOVERY_ALLOWLIST ||
+    "remoteok.com,arbeitnow.com,jobicy.com,remotive.com,weworkremotely.com,hn.algolia.com,news.ycombinator.com"
+  )
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean),
+  fetchTimeoutMs: Number(process.env.DISCOVERY_FETCH_TIMEOUT_MS || 15000),
+  maxFetchBytes: Number(process.env.DISCOVERY_MAX_FETCH_BYTES || 100000),
+  discoveryUserAgent: process.env.DISCOVERY_USER_AGENT || "TalentCoreBot/0.1 (+https://talentcore.local)",
+
+  // --- Outbound email (Phase C): gated send, draft+approve ---
+  // Provider is empty until real transport is wired (SMTP/Postmark/SendGrid). When empty,
+  // send_email is fully functional EXCEPT the final transport, which fails closed.
+  emailProvider: process.env.EMAIL_PROVIDER || "",
+  emailFrom: process.env.EMAIL_FROM || "",
+  // Always-appended AI disclosure (our #1 rule) — added unless the body already discloses.
+  emailDisclosure:
+    process.env.EMAIL_DISCLOSURE ||
+    "— Sent by an AI assistant on behalf of Talent Core. Reply STOP to opt out.",
+
+  // --- Human escalation (Phase E): notify_human channels ---
+  // Recipients are CONFIG-driven (never agent-supplied) so an agent can't message arbitrary
+  // numbers/addresses. Each channel is "available" only when its credentials are present;
+  // an escalation is always recorded durably even when no channel is live.
+  teamEmail: process.env.TEAM_EMAIL || "",
+  slackWebhookUrl: process.env.SLACK_WEBHOOK_URL || "",
+  discordWebhookUrl: process.env.DISCORD_WEBHOOK_URL || "",
+  telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || "",
+  telegramChatId: process.env.TELEGRAM_CHAT_ID || "",
+  twilioAccountSid: process.env.TWILIO_ACCOUNT_SID || "",
+  twilioAuthToken: process.env.TWILIO_AUTH_TOKEN || "",
+  twilioFrom: process.env.TWILIO_FROM || "",
+  teamPhone: process.env.TEAM_PHONE || "",
 
   // --- Default bounded-autonomy limits (overridable per run) ---
   defaultLimits: {

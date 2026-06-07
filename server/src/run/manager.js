@@ -10,6 +10,8 @@ import { getPersona } from "../agent/personas.js";
 import { createWorkspace, removeWorkspace } from "../sandbox/workspace.js";
 import { createGroqLLM } from "../agent/llm.js";
 import { runLoop } from "../agent/loop.js";
+import { resolveToolNames } from "../agent/capabilities.js";
+import { toolsForNames } from "../tools/registry.js";
 
 let activeRun = null; // { id, status, ... } | null
 
@@ -82,7 +84,8 @@ export function startRun(p) {
       setStatus("awaiting-approval", action);
     });
 
-  const llm = p.llm || createGroqLLM({ modelChoice: p.model });
+  // Persona-scoped toolset: the LLM is only offered the tools this persona's role grants.
+  const llm = p.llm || createGroqLLM({ modelChoice: p.model, tools: toolsForNames(resolveToolNames(persona)) });
 
   const done = (async () => {
     try {

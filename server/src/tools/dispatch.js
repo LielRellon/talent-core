@@ -13,6 +13,10 @@ import { readFile } from "./readFile.js";
 import { writeFile } from "./writeFile.js";
 import { listDir } from "./listDir.js";
 import { runCommand } from "./runCommand.js";
+import { webFetch } from "./webFetch.js";
+import { CRM_EXECUTORS } from "./crm.js";
+import { OUTREACH_EXECUTORS } from "./sendEmail.js";
+import { NOTIFY_EXECUTORS } from "./notifyHuman.js";
 import { classify, isPreAuthorized } from "../safety/gates.js";
 import { checkFiles } from "../safety/limits.js";
 
@@ -21,6 +25,13 @@ const EXECUTORS = {
   write_file: writeFile,
   list_dir: listDir,
   run_command: runCommand,
+  web_fetch: webFetch, // network egress — gated + allow-listed (see gates.js / netPolicy.js)
+  // CRM tools — internal business-state writes; not gated, but logged like every call.
+  ...CRM_EXECUTORS,
+  // Outbound email — send_email is gated (see gates.js); email_suppress is internal.
+  ...OUTREACH_EXECUTORS,
+  // Human escalation — internal (delivers only to pre-configured team destinations).
+  ...NOTIFY_EXECUTORS,
 };
 
 // Minimal JSON-schema validation: required keys, types, no extra keys.

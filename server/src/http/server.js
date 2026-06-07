@@ -6,6 +6,7 @@
 // No auth this phase; the Groq key never appears in any response.
 
 import http from "node:http";
+import { pathToFileURL } from "node:url";
 import { config } from "../config.js";
 import { startRun, getRun, decideApproval } from "../run/manager.js";
 import { replay, runExists, readResult } from "../events/store.js";
@@ -157,8 +158,9 @@ function isTerminal(status) {
   return status === "completed" || status === "failed" || status === "halted";
 }
 
-// Run directly: `node server/src/http/server.js`
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Run directly: `node server/src/http/server.js`. Compare via pathToFileURL so the
+// entrypoint check works on Windows (file:///C:/…) as well as macOS/Linux (file:///…).
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   createServer().listen(config.httpPort, () => {
     console.log(`agent runtime HTTP server on :${config.httpPort}`);
   });

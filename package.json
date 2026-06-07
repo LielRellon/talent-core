@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "start:server": "node --env-file=.env server/src/http/server.js",
     "agent": "node --env-file=.env server/src/cli.js",
-    "test:server": "node --test \"server/test/**/*.test.js\"",
+    "test:server": "node --test server/test",
     "test:ui": "vitest run"
   },
   "dependencies": {

@@ -16,6 +16,9 @@ dist-ssr
 runs/
 .worktrees/
 
+# CRM / business-state store (local data — leads, conversations, jobs)
+data/
+
 # Environment variables (secrets — never commit)
 .env
 .env.local

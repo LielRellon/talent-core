@@ -27,7 +27,16 @@ test("re-anchors absolute path under root (no escape)", () => {
 });
 
 test("rejects symlink escape", () => {
+  // Symlink to a REAL directory outside the workspace. Using an existing target makes the
+  // guard's realpath check behave identically on macOS/Linux and Windows — a non-existent
+  // target (e.g. "/etc" → "C:\etc" on Windows) would resolve away and hide the escape.
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "outside-"));
+  fs.writeFileSync(path.join(outside, "secret.txt"), "x");
   const link = path.join(root, "link");
-  try { fs.symlinkSync("/etc", link); } catch { return; } // skip if symlink not permitted
-  assert.throws(() => resolveInWorkspace(root, "link/passwd"), OutsideWorkspaceError);
+  try {
+    fs.symlinkSync(outside, link, "dir"); // "dir" type is required for directory symlinks on Windows
+  } catch {
+    return; // symlink creation not permitted on this platform/config — skip
+  }
+  assert.throws(() => resolveInWorkspace(root, "link/secret.txt"), OutsideWorkspaceError);
 });
