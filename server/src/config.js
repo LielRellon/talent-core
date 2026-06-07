@@ -47,6 +47,12 @@ export const config = {
   // send_email is fully functional EXCEPT the final transport, which fails closed.
   emailProvider: process.env.EMAIL_PROVIDER || "",
   emailFrom: process.env.EMAIL_FROM || "",
+  // SMTP (used when EMAIL_PROVIDER=smtp). For Gmail: host smtp.gmail.com, port 465,
+  // user = your address, pass = a Google App Password (NOT your normal login password).
+  smtpHost: process.env.SMTP_HOST || "",
+  smtpPort: Number(process.env.SMTP_PORT || 465),
+  smtpUser: process.env.SMTP_USER || "",
+  smtpPass: process.env.SMTP_PASS || "",
   // Always-appended AI disclosure (our #1 rule) — added unless the body already discloses.
   emailDisclosure:
     process.env.EMAIL_DISCLOSURE ||

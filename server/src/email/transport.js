@@ -35,9 +35,33 @@ export function createEmailTransport(cfg = config) {
       },
     };
   }
-  // Placeholder for real providers (smtp/postmark/sendgrid) — added when credentials exist.
+  // Real SMTP (e.g. Gmail). EMAIL_PROVIDER=smtp + SMTP_HOST/PORT/USER/PASS. nodemailer is
+  // imported lazily so this module stays loadable on machines where it isn't installed.
+  if (cfg.emailProvider === "smtp") {
+    const configured = Boolean(cfg.smtpHost && cfg.smtpUser && cfg.smtpPass);
+    let tx = null;
+    return {
+      configured,
+      async send({ to, from, subject, body }) {
+        if (!configured) throw new TransportNotConfiguredError();
+        if (!tx) {
+          const { default: nodemailer } = await import("nodemailer");
+          tx = nodemailer.createTransport({
+            host: cfg.smtpHost,
+            port: cfg.smtpPort,
+            secure: cfg.smtpPort === 465, // 465 = implicit TLS; 587 = STARTTLS
+            auth: { user: cfg.smtpUser, pass: cfg.smtpPass },
+          });
+        }
+        const info = await tx.sendMail({ from: from || cfg.smtpUser, to, subject, text: body });
+        return { id: info.messageId, accepted: info.accepted };
+      },
+    };
+  }
+
+  // Unknown provider value — fail closed rather than silently dropping mail.
   return {
-    configured: true,
+    configured: false,
     async send() {
       const e = new Error("email_provider_not_implemented");
       e.code = "email_provider_not_implemented";
