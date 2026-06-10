@@ -87,6 +87,9 @@ export const config = {
   // How many finished runs to retain in memory for status/result queries before the oldest
   // are evicted (the on-disk worktree is left untouched).
   runRetention: Number(process.env.RUN_RETENTION || 100),
+  // Persona a delegated job falls back to when no explicit assignment or rule matches
+  // (Phase D orchestrator). "sfd" = Senior Fullstack Developer.
+  delegationDefaultPersona: process.env.DELEGATION_DEFAULT_PERSONA || "sfd",
 
   // --- HTTP ---
   httpPort: Number(process.env.AGENT_HTTP_PORT || 8787),

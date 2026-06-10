@@ -9,6 +9,8 @@ import http from "node:http";
 import { pathToFileURL } from "node:url";
 import { config } from "../config.js";
 import { startRun, getRun, decideApproval } from "../run/manager.js";
+import { delegateJob } from "../run/orchestrator.js";
+import { getDataStore } from "../data/store.js";
 import { replay, runExists, readResult } from "../events/store.js";
 import { locateWorktree, listFiles, readFile, WorkspaceUnavailableError, OutsideWorkspaceError } from "../files/workspaceFiles.js";
 import { startPreview, stopPreview, getPreview, currentHostPort, sweepOrphans, stopAll } from "../preview/manager.js";
@@ -139,6 +141,36 @@ export function createServer() {
         if (r.ok) return send(res, 200, { ok: true });
         if (r.error === "run_not_awaiting_approval") return send(res, 409, { error: r.error });
         return send(res, 404, { error: "not_found" });
+      }
+
+      // GET /jobs — list all jobs (CRM/delegation visibility)
+      if (req.method === "GET" && parts.length === 1 && parts[0] === "jobs") {
+        return send(res, 200, { jobs: getDataStore().jobs.list() });
+      }
+
+      // GET /jobs/:id
+      if (req.method === "GET" && parts.length === 2 && parts[0] === "jobs") {
+        const job = getDataStore().jobs.get(parts[1]);
+        return job ? send(res, 200, { job }) : send(res, 404, { error: "not_found" });
+      }
+
+      // POST /jobs/:id/win — human commits to the job (precondition for delegation).
+      // Optional body { assignedPersonaId } pins who delivers it.
+      if (req.method === "POST" && parts.length === 3 && parts[0] === "jobs" && parts[2] === "win") {
+        const body = await readBody(req);
+        const patch = { status: "won" };
+        if (body.assignedPersonaId) patch.assignedPersonaId = body.assignedPersonaId;
+        const job = getDataStore().jobs.update(parts[1], patch);
+        return job ? send(res, 200, { job }) : send(res, 404, { error: "not_found" });
+      }
+
+      // POST /jobs/:id/delegate — route a won job to a persona and spawn a child run.
+      if (req.method === "POST" && parts.length === 3 && parts[0] === "jobs" && parts[2] === "delegate") {
+        const body = await readBody(req);
+        const r = await delegateJob(parts[1], { personaId: body.personaId });
+        if (r.ok) return send(res, 201, r.output);
+        const status = { job_not_found: 404, job_not_won: 409, already_delegated: 409, at_capacity: 409, unknown_persona: 400 }[r.error] || 400;
+        return send(res, status, { error: r.error, detail: r.detail });
       }
 
       return send(res, 404, { error: "not_found" });
