@@ -16,8 +16,9 @@ dist-ssr
 runs/
 .worktrees/
 
-# CRM / business-state store (local data — leads, conversations, jobs)
-data/
+# CRM / business-state store (local runtime data — leads, conversations, jobs).
+# Anchored to repo root so it does NOT match source under server/src/data/.
+/data/
 
 # VS Code extension build artifacts
 extension/out/

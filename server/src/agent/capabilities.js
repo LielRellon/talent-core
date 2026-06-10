@@ -1,10 +1,14 @@
-// Role capabilities → tool access (Phase A, Slice 1). A persona declares `capabilities`;
-// this resolves them to the concrete tool names that persona may use. Only the four
-// sandbox tools are wired today — client-facing capabilities (discovery/outreach/crm/
-// notify) are declared now for forward-compat but grant no tools until Phases B–E.
+// Role capabilities → tool access. A persona declares `capabilities`; this resolves them to
+// the concrete tool names that persona may use. Every capability below now maps to real,
+// wired tools (the Phase A–E tool layers have landed): `coding`/`workspace_docs` use the
+// sandbox tools, `crm` reads/writes the file-backed business-state store, `discovery` fetches
+// approved sources, `outreach` sends email, and `notify` escalates to humans.
+//
+// Capability grants the TOOL; it does not bypass safety. Anything reaching the outside world
+// (`web_fetch`, `send_email`) is still gated per-call at the dispatch choke point.
 //
 // Backward-compat: a persona with NO `capabilities` field gets ALL tools — exactly the
-// pre-Slice-1 behavior, so existing engineering runs are unchanged.
+// pre-capabilities behavior, so existing engineering runs are unchanged.
 
 import { TOOL_NAMES } from "../tools/registry.js";
 import { CRM_TOOL_NAMES } from "../tools/crm.js";
