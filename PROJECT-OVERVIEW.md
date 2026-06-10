@@ -84,8 +84,11 @@ review before anything sends — which is useful immediately and carries none of
 > **Where we are now:** Phases **A**, **B**, **C**, **E** have their tool layers built, gated, and unit-tested in
 > **draft mode** — personas are role-aware, the BD persona and file-backed CRM store exist, and discovery / email /
 > escalation tools are wired behind approval gates (no external sending until a transport is configured and a human
-> approves). Phase **D** (orchestration / multi-run delegation) is **not yet built** and is the main remaining work.
-> Phase **F** has a pre-authorization hook but no analytics yet.
+> approves). Phase **D** has begun: the **multi-run substrate** (concurrent runs) and **D1 job delegation** (a
+> human wins a job → it's routed to a role persona → delivered in a sandboxed run → a human is notified) are
+> built and tested, along with **D2 plan execution** (decompose a job into subtasks, run them with dependency
+> ordering + parallelism). Remaining: go-live configuration (real email transport + channel credentials) and
+> Phase **F** autonomy analytics (only a pre-authorization hook exists today).
 
 ## 6. Parallel workstream (coordination)
 
