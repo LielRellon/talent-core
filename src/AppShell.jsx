@@ -3,6 +3,7 @@
 import { useState } from "react";
 import TalentCore from "./TalentCore_v2.jsx";
 import RunConsole from "./console/RunConsole.jsx";
+import JobsPanel from "./jobs/JobsPanel.jsx";
 import "./shell.css";
 
 const tabStyle = (active) => ({
@@ -17,14 +18,15 @@ const tabStyle = (active) => ({
 });
 
 export default function AppShell() {
-  const [view, setView] = useState("console"); // "console" | "chat" — Run Console is the default
+  const [view, setView] = useState("console"); // "console" | "chat" | "jobs" — Run Console is the default
   return (
     <div className="app-shell">
       <nav style={{ display: "flex", gap: 8, padding: "8px 16px", background: "#0f1117", borderBottom: "1px solid #2a2e3a" }}>
         <button style={tabStyle(view === "chat")} onClick={() => setView("chat")}>Chat</button>
         <button style={tabStyle(view === "console")} onClick={() => setView("console")}>Run Console</button>
+        <button style={tabStyle(view === "jobs")} onClick={() => setView("jobs")}>Jobs</button>
       </nav>
-      {view === "chat" ? <TalentCore /> : <RunConsole />}
+      {view === "chat" ? <TalentCore /> : view === "jobs" ? <JobsPanel /> : <RunConsole />}
     </div>
   );
 }

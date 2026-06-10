@@ -81,3 +81,52 @@ export async function stopPreview(runId) {
 
 /** Same-origin iframe src for the running preview. */
 export const PREVIEW_URL = `${BASE}/preview/`;
+
+// --- Jobs / delegation (Phase D) ---
+
+/** List all jobs. → { jobs: [{ id, title, status, ... }] } */
+export async function listJobs() {
+  return parse(await fetch(`${BASE}/jobs`));
+}
+
+/** One job with its subtask plan. → { job, tasks } */
+export async function getJob(jobId) {
+  return parse(await fetch(`${BASE}/jobs/${jobId}`));
+}
+
+/** Seed a job (status "proposed"). body: { title, description?, leadId? } → { job } */
+export async function createJob(body) {
+  return parse(await fetch(`${BASE}/jobs`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  }));
+}
+
+/** Human commits to a job (→ "won"); optional assignedPersonaId. → { job } */
+export async function winJob(jobId, assignedPersonaId) {
+  return parse(await fetch(`${BASE}/jobs/${jobId}/win`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(assignedPersonaId ? { assignedPersonaId } : {}),
+  }));
+}
+
+/** Delegate a won job to a persona (spawns one child run). → { jobId, runId, personaId, status } */
+export async function delegateJob(jobId, personaId) {
+  return parse(await fetch(`${BASE}/jobs/${jobId}/delegate`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(personaId ? { personaId } : {}),
+  }));
+}
+
+/** Decompose a won job into subtasks. body: subtasks [{ key, title, description?, personaId?, dependsOn? }] → { tasks } */
+export async function planJob(jobId, subtasks) {
+  return parse(await fetch(`${BASE}/jobs/${jobId}/plan`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subtasks }),
+  }));
+}
+
+/** Execute a job's subtask plan as a DAG (settles in the background). → { jobId, status, tasks } */
+export async function runJobPlan(jobId) {
+  return parse(await fetch(`${BASE}/jobs/${jobId}/run-plan`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+  }));
+}

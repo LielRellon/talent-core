@@ -1,0 +1,134 @@
+/* Jobs panel — reuses the Run Console dark palette. */
+.jobs-panel {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 1px;
+  height: calc(100vh - 49px);
+  background: #2a2e3a;
+  color: #e6e8ee;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.jobs-list,
+.jobs-detail {
+  background: #0f1117;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+/* New-job form */
+.jobs-new {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.jobs-input,
+.jobs-select,
+.jobs-textarea {
+  background: #1a1d27;
+  color: #e6e8ee;
+  border: 1px solid #2a2e3a;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+}
+.jobs-textarea {
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  resize: vertical;
+}
+
+/* Buttons */
+.jobs-btn {
+  background: #1a1d27;
+  color: #e6e8ee;
+  border: 1px solid #2a2e3a;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+.jobs-btn:hover:not(:disabled) { border-color: #6c63ff; }
+.jobs-btn.primary { background: #6c63ff; border-color: #6c63ff; color: #fff; }
+.jobs-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Job list items */
+.jobs-items { display: flex; flex-direction: column; gap: 4px; }
+.jobs-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: #e6e8ee;
+  cursor: pointer;
+}
+.jobs-item:hover { background: #1a1d27; }
+.jobs-item.active { background: #1a1d27; border-color: #6c63ff; }
+.jobs-item-title { font-size: 13px; font-weight: 600; }
+
+/* Detail */
+.jobs-detail-head { display: flex; align-items: center; gap: 12px; }
+.jobs-detail-head h2 { margin: 0; font-size: 18px; }
+.jobs-desc { color: #c8d3e0; line-height: 1.5; }
+.jobs-meta { color: #9aa0ad; font-size: 12px; }
+.jobs-meta code { color: #e6e8ee; }
+.jobs-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 16px 0; }
+.jobs-running { color: #ffb347; font-weight: 600; font-size: 13px; }
+
+.jobs-planner { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; margin-bottom: 16px; }
+
+/* Subtasks */
+.jobs-tasks h3 { font-size: 14px; color: #9aa0ad; margin: 8px 0; }
+.jobs-task {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: #1a1d27;
+  border-radius: 8px;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+.jobs-task-title { font-weight: 600; }
+.jobs-task-deps { color: #9aa0ad; font-size: 12px; }
+.jobs-task-persona { margin-left: auto; color: #4fc3f7; font-size: 12px; }
+
+/* Status badges */
+.jobs-badge {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+.st-proposed { color: #9aa0ad; }
+.st-won { color: #6c63ff; }
+.st-in_progress { color: #ffb347; }
+.st-running { color: #ffb347; }
+.st-pending { color: #9aa0ad; }
+.st-blocked { color: #ff6b6b; }
+.st-delivered { color: #00c9a7; }
+.st-failed { color: #ff6b6b; }
+
+.jobs-empty { color: #9aa0ad; font-size: 13px; }
+.jobs-error {
+  background: #2a1417;
+  border: 1px solid #ff6b6b;
+  color: #ff6b6b;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
