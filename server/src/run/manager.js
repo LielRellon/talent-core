@@ -1,8 +1,10 @@
-// Single-run lifecycle (FR-002, FR-006). Enforces one active run at a time, creates the
-// workspace, wires the event bus + JSONL store, drives the loop, manages approval
-// waiting (awaiting-approval status), and writes the final result.
+// Run lifecycle (FR-002, FR-006). Tracks runs in a map keyed by runId; multiple may be active
+// at once up to config.maxConcurrentRuns (the substrate for Phase D delegation and concurrent
+// live-coding personas). Per run it creates the workspace, wires the event bus + JSONL store,
+// drives the loop, manages approval waiting (awaiting-approval status), and writes the result.
 
 import { randomUUID } from "node:crypto";
+import { config } from "../config.js";
 import { EventBus } from "../events/bus.js";
 import { attachStore, writeResult } from "../events/store.js";
 import { makeLimitSet } from "../safety/limits.js";
@@ -13,14 +15,46 @@ import { runLoop } from "../agent/loop.js";
 import { resolveToolNames } from "../agent/capabilities.js";
 import { toolsForNames } from "../tools/registry.js";
 
-let activeRun = null; // { id, status, ... } | null
+// Every run this process has started, keyed by runId. Several may be non-terminal at once
+// (capped by config.maxConcurrentRuns); finished runs are retained for status/result queries
+// until evicted (config.runRetention). Replaces the former single `activeRun` global.
+const runs = new Map(); // runId -> run
 
-export function getActiveRun() {
-  return activeRun;
+function activeRunCount() {
+  let n = 0;
+  for (const r of runs.values()) if (!isTerminal(r.status)) n += 1;
+  return n;
 }
 
+// Drop the oldest terminal runs once retention is exceeded. In-memory record only — the
+// on-disk worktree is left for inspection (removed explicitly via removeWorkspace).
+function evictOldRuns() {
+  const terminal = [...runs.values()].filter((r) => isTerminal(r.status)); // insertion order
+  for (let i = 0; i < terminal.length - config.runRetention; i += 1) {
+    runs.delete(terminal[i].id);
+  }
+}
+
+/** A run by id — active OR finished — or null if unknown/evicted. */
 export function getRun(runId) {
-  return activeRun && activeRun.id === runId ? activeRun : null;
+  return runs.get(runId) || null;
+}
+
+/** Back-compat: the most recently started run that is still active, or null. */
+export function getActiveRun() {
+  let latest = null;
+  for (const r of runs.values()) if (!isTerminal(r.status)) latest = r;
+  return latest;
+}
+
+/** All currently non-terminal runs. */
+export function getActiveRuns() {
+  return [...runs.values()].filter((r) => !isTerminal(r.status));
+}
+
+/** Every retained run (active + finished), oldest first. */
+export function listRuns() {
+  return [...runs.values()];
 }
 
 /**
@@ -29,9 +63,11 @@ export function getRun(runId) {
  * @returns {{ runId, bus, status, done: Promise<RunResult> }}
  */
 export function startRun(p) {
-  if (activeRun && !isTerminal(activeRun.status)) {
+  if (activeRunCount() >= config.maxConcurrentRuns) {
+    // Keep the `run_in_progress` code so existing HTTP 409 + console conflict handling work.
     const e = new Error("run_in_progress");
     e.code = "run_in_progress";
+    e.detail = `max concurrent runs reached (${config.maxConcurrentRuns})`;
     throw e;
   }
   const persona = getPersona(p.personaId);
@@ -63,7 +99,7 @@ export function startRun(p) {
     createdAt: new Date().toISOString(),
     endedAt: null,
   };
-  activeRun = run;
+  runs.set(runId, run);
 
   const setStatus = (status, detail) => {
     run.status = status;
@@ -131,6 +167,7 @@ export function startRun(p) {
       if (!p.keepWorkspace) {
         // Keep the worktree by default so changes can be inspected; only remove if asked.
       }
+      evictOldRuns();
     }
   })();
 
@@ -153,9 +190,9 @@ function isTerminal(status) {
   return status === "completed" || status === "failed" || status === "halted";
 }
 
-/** Test/cleanup helper: clear the active-run slot. */
+/** Test/cleanup helper: forget all runs. */
 export function _resetActiveRun() {
-  activeRun = null;
+  runs.clear();
 }
 
 export { removeWorkspace };

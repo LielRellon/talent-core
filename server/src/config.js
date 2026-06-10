@@ -80,6 +80,14 @@ export const config = {
     maxFilesTouched: Number(process.env.AGENT_MAX_FILES || 25),
   },
 
+  // --- Multi-run (Phase D substrate) ---
+  // Max concurrent NON-terminal runs. The single-run console drives one at a time; the
+  // delegation/orchestration layer (and concurrent live-coding personas) may spawn several.
+  maxConcurrentRuns: Number(process.env.MAX_CONCURRENT_RUNS || 4),
+  // How many finished runs to retain in memory for status/result queries before the oldest
+  // are evicted (the on-disk worktree is left untouched).
+  runRetention: Number(process.env.RUN_RETENTION || 100),
+
   // --- HTTP ---
   httpPort: Number(process.env.AGENT_HTTP_PORT || 8787),
 
