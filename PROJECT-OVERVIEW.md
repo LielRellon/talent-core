@@ -2,7 +2,7 @@
 
 > A team of AI employees that find work, win it, do it, and know when to call in a human.
 
-_Last updated: 2026-05-30_
+_Last updated: 2026-06-10_
 
 ---
 
@@ -25,17 +25,24 @@ In short: **automate the top of the funnel and the busywork; keep humans on the 
 
 ## 2. Where it is today
 
-TalentCore today is an **autonomous coding-agent runtime** — strong foundations, narrow surface:
+TalentCore today is an **autonomous coding-agent runtime with a draft-mode business-ops layer on top** —
+strong foundations, broadening surface:
 
-- 12 personas, but they currently share one "software engineer" system prompt and the same 4 sandboxed
-  tools (`read_file`, `write_file`, `list_dir`, `run_command`).
+- **13 role-aware personas.** Each has its own prompt profile (engineering / office / client-facing) and its
+  own capability-scoped tool set — no longer one shared "software engineer" prompt. A Business-Development
+  persona (Diego Marlowe) is in the roster.
+- **Capability → tool mapping is wired and tested for Phases A–E.** Beyond the four sandbox tools (`read_file`,
+  `write_file`, `list_dir`, `run_command`), the gated/draft business tools exist: `web_fetch` (allow-listed,
+  SSRF-guarded discovery), `crm_*` (leads/conversations/jobs in a file-backed store), `send_email` (approval-gated,
+  AI-disclosure enforced, suppression ledger), and `notify_human` (Slack / Discord / Telegram / SMS / email escalation).
 - Each run executes in an **isolated git worktree**; every step is logged to an event stream and is replayable.
-- Robust safety machinery: a closed tool allow-list, an audited dispatch choke point, human-in-the-loop
-  approval gates, and bounded limits (iterations, tokens, wall-clock, files touched).
+- Robust safety machinery: a closed tool allow-list, an audited dispatch choke point, human-in-the-loop approval
+  gates on everything outbound, and bounded limits (iterations, tokens, wall-clock, files touched).
 
-These foundations — gates, audit log, bounded autonomy, workspace isolation — are exactly what a
-trustworthy AI workforce needs. The work ahead is to **broaden the surface** (real role specialization,
-external communication, orchestration) **without weakening the safety core.**
+Nothing reaches the outside world without configuration **and** human approval — email needs a configured transport,
+discovery is restricted to an allow-list, and outbound calls are gated at dispatch. The main piece **not yet built**
+is the **orchestration layer** (Phase D — routing won jobs to personas across multiple runs). The work ahead is to
+finish it **without weakening the safety core.**
 
 ## 3. Goals & objectives
 
@@ -74,7 +81,11 @@ review before anything sends — which is useful immediately and carries none of
 | **E** | Escalation | `notify_human` over email / SMS / Slack / WhatsApp-Telegram when a client wants a live meeting. |
 | **F** | Autonomy tuning | Selectively pre-authorize proven-safe actions; analytics. |
 
-> **Currently at:** Phase A, Slice 1 — making personas role-aware + adding the BD persona (additive, no external sending).
+> **Where we are now:** Phases **A**, **B**, **C**, **E** have their tool layers built, gated, and unit-tested in
+> **draft mode** — personas are role-aware, the BD persona and file-backed CRM store exist, and discovery / email /
+> escalation tools are wired behind approval gates (no external sending until a transport is configured and a human
+> approves). Phase **D** (orchestration / multi-run delegation) is **not yet built** and is the main remaining work.
+> Phase **F** has a pre-authorization hook but no analytics yet.
 
 ## 6. Parallel workstream (coordination)
 
@@ -96,5 +107,8 @@ Phase D). Coordination details and shared contracts live in [`HANDOVER-business-
 - **Backend:** Node.js ≥ 20 (ESM); LLM via Groq chat-completions tool-calling; Node built-ins; isolated git worktrees;
   event bus → JSONL store → SSE.
 - **Frontend:** React 19 + Vite 8 — run console, live event view, workspace file viewer.
-- **Planned additions:** a persistent datastore (SQLite to start) for leads/conversations/jobs; gated capability
-  tools for web, email, messaging, and human notification.
+- **Business-ops layer (built, draft/gated):** a file-backed business-state store for leads / conversations / jobs /
+  notifications (the repository API is abstracted so it can move to SQLite/a real DB later); gated capability tools
+  for web discovery, email, messaging, and human notification.
+- **Still planned:** the Phase-D orchestration / multi-run model; real email domain auth (SPF/DKIM/DMARC); autonomy
+  analytics.
