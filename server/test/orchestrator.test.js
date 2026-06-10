@@ -8,8 +8,10 @@ import os from "node:os";
 import path from "node:path";
 
 import { createDataStore } from "../src/data/store.js";
-import { delegateJob, pickPersona, buildDelegationTask } from "../src/run/orchestrator.js";
+import { delegateJob, pickPersona, buildDelegationTask, decomposeJob, runJobPlan } from "../src/run/orchestrator.js";
 import { removeWorkspace, _resetActiveRun } from "../src/run/manager.js";
+
+const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "orch-"));
 const fastLlm = { complete: async () => ({ usage: { total_tokens: 1 }, message: { content: "done.", tool_calls: [] } }) };
@@ -66,4 +68,91 @@ test("delegateJob spawns a run for a won job, then marks it delivered + notifies
   } finally {
     removeWorkspace(r.output?.runId);
   }
+});
+
+// --- D2: plan execution ---
+
+function wonJob(store, title = "Project") {
+  const lead = store.leads.create({ source: "web", name: "Acme", status: "won" });
+  return store.jobs.create({ leadId: lead.id, title, status: "won" });
+}
+
+test("decomposeJob validates the plan (keys, deps, cycles, persona, status)", () => {
+  const store = createDataStore(tmp());
+  const job = wonJob(store);
+
+  const empty = decomposeJob(job.id, [], { store });
+  assert.equal(empty.error, "invalid_plan");
+  assert.equal(empty.detail, "empty_plan");
+  assert.equal(decomposeJob(job.id, [{ key: "a", title: "A" }, { key: "a", title: "A2" }], { store }).detail, "duplicate_key:a");
+  assert.equal(decomposeJob(job.id, [{ key: "a", title: "A", dependsOn: ["x"] }], { store }).detail, "unknown_dependency:x");
+  assert.equal(
+    decomposeJob(job.id, [{ key: "a", title: "A", dependsOn: ["b"] }, { key: "b", title: "B", dependsOn: ["a"] }], { store }).detail,
+    "cycle_detected",
+  );
+  assert.equal(decomposeJob(job.id, [{ key: "a", title: "A", personaId: "nope" }], { store }).error, "unknown_persona");
+
+  const proposed = store.jobs.create({ title: "X", status: "proposed" });
+  assert.equal(decomposeJob(proposed.id, [{ key: "a", title: "A" }], { store }).error, "job_not_won");
+
+  // happy: creates tasks; second decompose is rejected
+  const ok = decomposeJob(job.id, [{ key: "a", title: "Design" }, { key: "b", title: "Build", dependsOn: ["a"] }], { store });
+  assert.ok(ok.ok);
+  assert.equal(ok.tasks.length, 2);
+  assert.equal(decomposeJob(job.id, [{ key: "c", title: "C" }], { store }).error, "already_planned");
+});
+
+test("runJobPlan honors dependency order and marks the job delivered", async () => {
+  const store = createDataStore(tmp());
+  const job = wonJob(store);
+  decomposeJob(job.id, [
+    { key: "a", title: "A" },
+    { key: "b", title: "B", dependsOn: ["a"] },
+    { key: "c", title: "C", dependsOn: ["b"] },
+  ], { store });
+
+  const order = [];
+  const spawn = async (task) => { order.push(task.key); return { outcome: "success" }; };
+  const r = await runJobPlan(job.id, { store, spawn, notifier: fakeNotifier });
+  assert.ok(r.ok);
+  const res = await r.settled;
+  assert.deepEqual(order, ["a", "b", "c"], "ran in dependency order");
+  assert.ok(res.ok);
+  assert.equal(store.jobs.get(job.id).status, "delivered");
+  assert.ok(store.tasks.list((t) => t.jobId === job.id).every((t) => t.status === "delivered"));
+});
+
+test("runJobPlan runs independent subtasks in parallel", async () => {
+  const store = createDataStore(tmp());
+  const job = wonJob(store);
+  decomposeJob(job.id, [{ key: "a", title: "A" }, { key: "b", title: "B" }], { store });
+
+  let active = 0;
+  let peak = 0;
+  const spawn = async () => { active += 1; peak = Math.max(peak, active); await delay(10); active -= 1; return { outcome: "success" }; };
+  const r = await runJobPlan(job.id, { store, spawn, notifier: fakeNotifier, maxParallel: 2 });
+  await r.settled;
+  assert.equal(peak, 2, "both independent subtasks ran concurrently");
+});
+
+test("runJobPlan blocks dependents of a failed subtask and fails the job", async () => {
+  const store = createDataStore(tmp());
+  const job = wonJob(store);
+  decomposeJob(job.id, [{ key: "a", title: "A" }, { key: "b", title: "B", dependsOn: ["a"] }], { store });
+
+  const spawn = async (task) => ({ outcome: task.key === "a" ? "halted" : "success" });
+  const r = await runJobPlan(job.id, { store, spawn, notifier: fakeNotifier });
+  const res = await r.settled;
+  assert.equal(res.ok, false);
+  const tasks = store.tasks.list((t) => t.jobId === job.id);
+  assert.equal(tasks.find((t) => t.key === "a").status, "failed");
+  assert.equal(tasks.find((t) => t.key === "b").status, "blocked", "dependent never ran");
+  assert.equal(store.jobs.get(job.id).status, "failed");
+  assert.ok(store.notifications.list().some((n) => n.relatedId === job.id));
+});
+
+test("runJobPlan rejects a job with no plan", async () => {
+  const store = createDataStore(tmp());
+  const job = wonJob(store);
+  assert.equal((await runJobPlan(job.id, { store })).error, "no_plan");
 });

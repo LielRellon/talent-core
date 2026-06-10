@@ -9,7 +9,7 @@ import http from "node:http";
 import { pathToFileURL } from "node:url";
 import { config } from "../config.js";
 import { startRun, getRun, decideApproval } from "../run/manager.js";
-import { delegateJob } from "../run/orchestrator.js";
+import { delegateJob, decomposeJob, runJobPlan } from "../run/orchestrator.js";
 import { getDataStore } from "../data/store.js";
 import { replay, runExists, readResult } from "../events/store.js";
 import { locateWorktree, listFiles, readFile, WorkspaceUnavailableError, OutsideWorkspaceError } from "../files/workspaceFiles.js";
@@ -148,10 +148,33 @@ export function createServer() {
         return send(res, 200, { jobs: getDataStore().jobs.list() });
       }
 
-      // GET /jobs/:id
+      // POST /jobs — seed a job manually (humans); agents use the crm_record_job tool.
+      if (req.method === "POST" && parts.length === 1 && parts[0] === "jobs") {
+        const body = await readBody(req);
+        if (!body.title) return send(res, 400, { error: "invalid_request", detail: "title required" });
+        const job = getDataStore().jobs.create({
+          title: body.title,
+          description: body.description ?? null,
+          leadId: body.leadId ?? null,
+          status: "proposed",
+          assignedPersonaId: null,
+        });
+        return send(res, 201, { job });
+      }
+
+      // GET /jobs/:id — job plus its subtask plan (if any)
       if (req.method === "GET" && parts.length === 2 && parts[0] === "jobs") {
-        const job = getDataStore().jobs.get(parts[1]);
-        return job ? send(res, 200, { job }) : send(res, 404, { error: "not_found" });
+        const store = getDataStore();
+        const job = store.jobs.get(parts[1]);
+        if (!job) return send(res, 404, { error: "not_found" });
+        return send(res, 200, { job, tasks: store.tasks.list((t) => t.jobId === job.id) });
+      }
+
+      // GET /jobs/:id/tasks — the subtask plan
+      if (req.method === "GET" && parts.length === 3 && parts[0] === "jobs" && parts[2] === "tasks") {
+        const store = getDataStore();
+        if (!store.jobs.get(parts[1])) return send(res, 404, { error: "not_found" });
+        return send(res, 200, { tasks: store.tasks.list((t) => t.jobId === parts[1]) });
       }
 
       // POST /jobs/:id/win — human commits to the job (precondition for delegation).
@@ -164,12 +187,29 @@ export function createServer() {
         return job ? send(res, 200, { job }) : send(res, 404, { error: "not_found" });
       }
 
-      // POST /jobs/:id/delegate — route a won job to a persona and spawn a child run.
+      // POST /jobs/:id/delegate — route a won job to a persona and spawn a child run (D1).
       if (req.method === "POST" && parts.length === 3 && parts[0] === "jobs" && parts[2] === "delegate") {
         const body = await readBody(req);
         const r = await delegateJob(parts[1], { personaId: body.personaId });
         if (r.ok) return send(res, 201, r.output);
         const status = { job_not_found: 404, job_not_won: 409, already_delegated: 409, at_capacity: 409, unknown_persona: 400 }[r.error] || 400;
+        return send(res, status, { error: r.error, detail: r.detail });
+      }
+
+      // POST /jobs/:id/plan — decompose a won job into subtasks (D2). Body { subtasks: [...] }.
+      if (req.method === "POST" && parts.length === 3 && parts[0] === "jobs" && parts[2] === "plan") {
+        const body = await readBody(req);
+        const r = decomposeJob(parts[1], body.subtasks);
+        if (r.ok) return send(res, 201, { tasks: r.tasks });
+        const status = { job_not_found: 404, job_not_won: 409, already_delegated: 409, already_planned: 409, unknown_persona: 400, invalid_plan: 400 }[r.error] || 400;
+        return send(res, status, { error: r.error, detail: r.detail });
+      }
+
+      // POST /jobs/:id/run-plan — execute the subtask plan as a DAG (D2). Settles in background.
+      if (req.method === "POST" && parts.length === 3 && parts[0] === "jobs" && parts[2] === "run-plan") {
+        const r = await runJobPlan(parts[1]);
+        if (r.ok) return send(res, 201, r.output);
+        const status = { job_not_found: 404, no_plan: 409, already_running: 409 }[r.error] || 400;
         return send(res, status, { error: r.error, detail: r.detail });
       }
 

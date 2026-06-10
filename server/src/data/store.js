@@ -148,6 +148,7 @@ export function createDataStore(dir) {
     leads: collection(makeTable(dir, "leads")),
     conversations: conversations(makeTable(dir, "conversations")),
     jobs: collection(makeTable(dir, "jobs")),
+    tasks: collection(makeTable(dir, "tasks")),
     notifications: collection(makeTable(dir, "notifications")),
     suppressions: suppressions(dir),
   };
