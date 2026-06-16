@@ -35,32 +35,31 @@ export async function sendEmail(args, ctx) {
     return { ok: false, error: e.code || "send_failed", detail: e.message };
   }
 
-  // Record the send into the conversation thread (create one if a lead is given).
-  let conversationId = args.conversationId || null;
-  let convo = conversationId ? s.conversations.get(conversationId) : null;
-  if (!convo && args.leadId && s.leads.get(args.leadId)) {
-    convo = s.conversations.create({ leadId: args.leadId, channel: "email", subject: args.subject ?? null, status: "open", messages: [] });
-    conversationId = convo.id;
+  // Always record the send for the CRM audit trail: thread it to the given conversation/lead
+  // when provided, otherwise open a standalone thread so outreach is never lost (the model may
+  // send before it has a lead id). The lead is marked contacted only when the thread has one.
+  let convo = args.conversationId ? s.conversations.get(args.conversationId) : null;
+  if (!convo) {
+    const leadId = args.leadId && s.leads.get(args.leadId) ? args.leadId : null;
+    convo = s.conversations.create({ leadId, channel: "email", subject: args.subject ?? null, status: "open", messages: [] });
   }
-  if (convo) {
-    s.conversations.addMessage(convo.id, {
-      direction: "outbound",
-      draft: false,
-      sent: true,
-      sentAt: new Date().toISOString(),
-      author: ctx?.personaId || "agent",
-      channel: "email",
-      to,
-      subject: args.subject ?? null,
-      body,
-      messageId: sent?.id ?? null,
-    });
-    if (convo.leadId && s.leads.get(convo.leadId)) {
-      s.leads.update(convo.leadId, { status: "contacted" });
-    }
+  s.conversations.addMessage(convo.id, {
+    direction: "outbound",
+    draft: false,
+    sent: true,
+    sentAt: new Date().toISOString(),
+    author: ctx?.personaId || "agent",
+    channel: "email",
+    to,
+    subject: args.subject ?? null,
+    body,
+    messageId: sent?.id ?? null,
+  });
+  if (convo.leadId && s.leads.get(convo.leadId)) {
+    s.leads.update(convo.leadId, { status: "contacted" });
   }
 
-  return { ok: true, output: { messageId: sent?.id ?? null, to, conversationId, status: "sent" } };
+  return { ok: true, output: { messageId: sent?.id ?? null, to, conversationId: convo.id, status: "sent" } };
 }
 
 export async function emailSuppress(args, ctx) {

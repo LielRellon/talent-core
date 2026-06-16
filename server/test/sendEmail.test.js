@@ -109,6 +109,22 @@ test("email_suppress adds an address; a later send to it is blocked", async () =
   assert.equal(sends.length, 0);
 });
 
+test("a send with no leadId still records a standalone conversation (audit trail)", async () => {
+  const { ctx, sends } = makeCtx({ approve: true });
+  const r = await dispatchTool(
+    "send_email",
+    { to: "founder@example.com", subject: "Hi", body: "We can help. I am an AI assistant for Talent Core." },
+    ctx,
+  );
+  assert.equal(r.ok, true);
+  assert.equal(sends.length, 1);
+  const convo = ctx.store.conversations.get(r.output.conversationId);
+  assert.ok(convo, "a conversation was opened for the unthreaded send");
+  assert.equal(convo.leadId, null);
+  assert.equal(convo.messages[0].sent, true);
+  assert.equal(convo.messages[0].to, "founder@example.com");
+});
+
 test("default transport fails closed (no provider configured) — nothing leaks out", async () => {
   // No emailTransport injected → falls back to the real default (unconfigured).
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mail2-"));

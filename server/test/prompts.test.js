@@ -39,6 +39,18 @@ test("client_facing profile enforces disclosure, draft mode, and no commitments"
   assert.ok(/UNTRUSTED/.test(out));
 });
 
+test("client_facing with send/CRM tools switches to gated-send + leadId threading", () => {
+  const out = buildSystemPrompt(
+    { persona: "P", promptProfile: "client_facing" },
+    "t",
+    ["read_file", "write_file", "list_dir", "web_fetch", "crm_record_lead", "crm_log_outreach", "send_email", "notify_human"],
+  );
+  assert.ok(/SENDING IS GATED/.test(out), "gated-send language for personas that can send");
+  assert.ok(!out.includes("DRAFT MODE"), "no draft-mode contradiction when send_email is available");
+  assert.ok(/pass that id as\s+`leadId`/.test(out) || /leadId/.test(out), "instructs threading outreach via leadId");
+  assert.ok(/SYSTEM OF RECORD/.test(out));
+});
+
 test("no-tools persona gets a text-only tool line", () => {
   const out = buildSystemPrompt({ persona: "P", promptProfile: "client_facing" }, "t", []);
   assert.ok(out.includes("no tools available"));
