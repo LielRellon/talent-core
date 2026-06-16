@@ -125,6 +125,20 @@ test("a send with no leadId still records a standalone conversation (audit trail
   assert.equal(convo.messages[0].to, "founder@example.com");
 });
 
+test("an unthreaded send links to a lead whose contact matches the recipient", async () => {
+  const { ctx } = makeCtx({ approve: true });
+  const lead = ctx.store.leads.create({ source: "x", name: "Acme", contact: "founder@acme.com", status: "new" });
+  const r = await dispatchTool(
+    "send_email",
+    { to: "Founder@Acme.com", subject: "Hi", body: "Hello — I am an AI assistant for Talent Core." }, // no leadId
+    ctx,
+  );
+  assert.equal(r.ok, true);
+  const convo = ctx.store.conversations.get(r.output.conversationId);
+  assert.equal(convo.leadId, lead.id, "linked to the matching lead by recipient");
+  assert.equal(ctx.store.leads.get(lead.id).status, "contacted");
+});
+
 test("default transport fails closed (no provider configured) — nothing leaks out", async () => {
   // No emailTransport injected → falls back to the real default (unconfigured).
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mail2-"));

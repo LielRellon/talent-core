@@ -40,7 +40,13 @@ export async function sendEmail(args, ctx) {
   // send before it has a lead id). The lead is marked contacted only when the thread has one.
   let convo = args.conversationId ? s.conversations.get(args.conversationId) : null;
   if (!convo) {
-    const leadId = args.leadId && s.leads.get(args.leadId) ? args.leadId : null;
+    // Prefer the explicit lead; otherwise link by matching the recipient to a lead's contact
+    // (so an unthreaded send still attaches to a known lead and marks it contacted).
+    let leadId = args.leadId && s.leads.get(args.leadId) ? args.leadId : null;
+    if (!leadId) {
+      const match = s.leads.list((l) => String(l.contact || "").trim().toLowerCase() === to)[0];
+      if (match) leadId = match.id;
+    }
     convo = s.conversations.create({ leadId, channel: "email", subject: args.subject ?? null, status: "open", messages: [] });
   }
   s.conversations.addMessage(convo.id, {
