@@ -11,6 +11,7 @@ import { config } from "../config.js";
 import { startRun, getRun, decideApproval } from "../run/manager.js";
 import { delegateJob, decomposeJob, runJobPlan } from "../run/orchestrator.js";
 import { getDataStore } from "../data/store.js";
+import { recordInboundEmail } from "../email/inbound.js";
 import { replay, runExists, readResult } from "../events/store.js";
 import { locateWorktree, listFiles, readFile, WorkspaceUnavailableError, OutsideWorkspaceError } from "../files/workspaceFiles.js";
 import { startPreview, stopPreview, getPreview, currentHostPort, sweepOrphans, stopAll } from "../preview/manager.js";
@@ -141,6 +142,15 @@ export function createServer() {
         if (r.ok) return send(res, 200, { ok: true });
         if (r.error === "run_not_awaiting_approval") return send(res, 409, { error: r.error });
         return send(res, 404, { error: "not_found" });
+      }
+
+      // POST /inbound/email — ingest a client reply (provider webhook / IMAP poller).
+      // Records only; untrusted content never triggers any outbound action.
+      if (req.method === "POST" && parts.length === 2 && parts[0] === "inbound" && parts[1] === "email") {
+        const body = await readBody(req);
+        const r = recordInboundEmail(body);
+        if (r.ok) return send(res, 201, r.output);
+        return send(res, 400, { error: r.error });
       }
 
       // GET /jobs — list all jobs (CRM/delegation visibility)
