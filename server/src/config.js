@@ -91,6 +91,9 @@ export const config = {
   // (Phase D orchestrator). "sfd" = Senior Fullstack Developer.
   delegationDefaultPersona: process.env.DELEGATION_DEFAULT_PERSONA || "sfd",
 
+  // --- Ops: provider/model failure log (JSONL, appended; for frequency analysis) ---
+  modelLogPath: process.env.MODEL_LOG_PATH || path.join(REPO_ROOT, "logs", "model-failures.jsonl"),
+
   // --- HTTP ---
   httpPort: Number(process.env.AGENT_HTTP_PORT || 8787),
 

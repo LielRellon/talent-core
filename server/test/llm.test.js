@@ -38,6 +38,26 @@ test("auto: a 429 switches to the fast model and retries", async () => {
   assert.equal(llm.currentModel(), config.fastModel);
 });
 
+test("tool_use_failed switches to the other model, recovers, and logs it", async () => {
+  const logs = [];
+  const seen = [];
+  // The quality model keeps emitting malformed tool calls; the fast model succeeds.
+  const fakeFetch = async (_url, opts) => {
+    const m = JSON.parse(opts.body).model;
+    seen.push(m);
+    if (m === config.model) {
+      return { ok: false, status: 400, text: async () => '{"error":{"code":"tool_use_failed"}}' };
+    }
+    return { ok: true, json: async () => ({ choices: [{ message: { role: "assistant", content: "ok" } }], usage: { total_tokens: 1 } }) };
+  };
+  const llm = createGroqLLM({ apiKey: "k", modelChoice: "auto", fetchImpl: fakeFetch, logFailure: (e) => logs.push(e) });
+  const r = await llm.complete([{ role: "user", content: "hi" }]);
+  assert.equal(r.message.content, "ok");
+  assert.ok(seen.includes(config.model) && seen.includes(config.fastModel), "tried both models");
+  assert.ok(logs.some((l) => l.kind === "tool_use_failed"), "logged the failure");
+  assert.ok(logs.some((l) => l.event === "recovered"), "logged the recovery");
+});
+
 test("pinned model does NOT fall back on 429", async () => {
   const fakeFetch = async () => ({ ok: false, status: 429, text: async () => "rate limit" });
   const llm = createGroqLLM({ apiKey: "k", modelChoice: "llama-3.3-70b-versatile", fetchImpl: fakeFetch });

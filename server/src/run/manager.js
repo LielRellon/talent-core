@@ -121,7 +121,11 @@ export function startRun(p) {
     });
 
   // Persona-scoped toolset: the LLM is only offered the tools this persona's role grants.
-  const llm = p.llm || createGroqLLM({ modelChoice: p.model, tools: toolsForNames(resolveToolNames(persona)) });
+  const llm = p.llm || createGroqLLM({
+    modelChoice: p.model,
+    tools: toolsForNames(resolveToolNames(persona)),
+    context: { runId, personaId: p.personaId },
+  });
 
   const done = (async () => {
     try {

@@ -12,6 +12,7 @@ import { startRun, getRun, decideApproval } from "../run/manager.js";
 import { delegateJob, decomposeJob, runJobPlan } from "../run/orchestrator.js";
 import { getDataStore } from "../data/store.js";
 import { recordInboundEmail } from "../email/inbound.js";
+import { readModelFailures, modelFailureSummary } from "../agent/modelLog.js";
 import { replay, runExists, readResult } from "../events/store.js";
 import { locateWorktree, listFiles, readFile, WorkspaceUnavailableError, OutsideWorkspaceError } from "../files/workspaceFiles.js";
 import { startPreview, stopPreview, getPreview, currentHostPort, sweepOrphans, stopAll } from "../preview/manager.js";
@@ -142,6 +143,11 @@ export function createServer() {
         if (r.ok) return send(res, 200, { ok: true });
         if (r.error === "run_not_awaiting_approval") return send(res, 409, { error: r.error });
         return send(res, 404, { error: "not_found" });
+      }
+
+      // GET /ops/model-failures — provider/model failure frequency (ops visibility).
+      if (req.method === "GET" && parts.length === 2 && parts[0] === "ops" && parts[1] === "model-failures") {
+        return send(res, 200, { summary: modelFailureSummary(), recent: readModelFailures(50) });
       }
 
       // POST /inbound/email — ingest a client reply (provider webhook / IMAP poller).

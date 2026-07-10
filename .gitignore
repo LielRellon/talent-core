@@ -40,3 +40,6 @@ extension/*.vsix
 *.njsproj
 *.sln
 *.sw?
+
+# Ops logs (provider/model failures)
+/logs/
