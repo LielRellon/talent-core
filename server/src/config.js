@@ -57,6 +57,20 @@ export const config = {
   emailDisclosure:
     process.env.EMAIL_DISCLOSURE ||
     "— Sent by an AI assistant on behalf of Talent Core. Reply STOP to opt out.",
+  // Inbound reply polling (IMAP). Reuses the Gmail SMTP app password by default. Opt-in via
+  // IMAP_ENABLED=true. Only replies to threads we started are ingested (see resolveLeadReply).
+  imap: {
+    enabled: process.env.IMAP_ENABLED === "true",
+    host: process.env.IMAP_HOST || "imap.gmail.com",
+    port: Number(process.env.IMAP_PORT || 993),
+    user: process.env.IMAP_USER || process.env.SMTP_USER || "",
+    pass: process.env.IMAP_PASS || process.env.SMTP_PASS || "",
+    pollMs: Number(process.env.IMAP_POLL_MS || 120000),
+    mailbox: process.env.IMAP_MAILBOX || "INBOX",
+  },
+  // Where the poller remembers the last-seen UID (so it ingests only new mail, never the backlog).
+  imapStatePath: process.env.IMAP_STATE_PATH || path.join(REPO_ROOT, "data", "imap-state.json"),
+
   // Phase F (selective pre-authorization): recipients send_email may reach WITHOUT a per-send
   // approval when a run opts into "safe auto-approve" mode. Exact addresses or "@domain"
   // suffixes; defaults to your own team/from addresses. Anyone else still requires approval.

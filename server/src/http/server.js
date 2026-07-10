@@ -12,6 +12,7 @@ import { startRun, getRun, decideApproval } from "../run/manager.js";
 import { delegateJob, decomposeJob, runJobPlan } from "../run/orchestrator.js";
 import { getDataStore } from "../data/store.js";
 import { recordInboundEmail } from "../email/inbound.js";
+import { pollGmail, startInboundPolling } from "../email/inboundPoller.js";
 import { readModelFailures, modelFailureSummary } from "../agent/modelLog.js";
 import { replay, runExists, readResult } from "../events/store.js";
 import { locateWorktree, listFiles, readFile, WorkspaceUnavailableError, OutsideWorkspaceError } from "../files/workspaceFiles.js";
@@ -159,6 +160,12 @@ export function createServer() {
         return send(res, 400, { error: r.error });
       }
 
+      // POST /inbound/poll — poll the mailbox now for new lead replies (manual trigger).
+      if (req.method === "POST" && parts.length === 2 && parts[0] === "inbound" && parts[1] === "poll") {
+        const r = await pollGmail();
+        return send(res, r.ok ? 200 : 400, r);
+      }
+
       // GET /jobs — list all jobs (CRM/delegation visibility)
       if (req.method === "GET" && parts.length === 1 && parts[0] === "jobs") {
         return send(res, 200, { jobs: getDataStore().jobs.list() });
@@ -282,6 +289,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const server = createServer();
   server.listen(config.httpPort, () => {
     console.log(`agent runtime HTTP server on :${config.httpPort}`);
+    const poller = startInboundPolling(); // ingest lead replies if IMAP is enabled
+    if (poller.started) console.log(`[imap] polling ${config.imap.mailbox} every ${config.imap.pollMs}ms for lead replies`);
   });
   // Guaranteed teardown: never leave a preview container orphaned on shutdown.
   const shutdown = () => { stopAll().finally(() => process.exit(0)); };

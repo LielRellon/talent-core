@@ -79,3 +79,54 @@ export async function recordInboundEmail(msg, opts = {}) {
 
   return { ok: true, output: { conversationId: convo.id, leadId: convo.leadId ?? null, messages: updated.messages.length } };
 }
+
+// Normalize a Message-ID / In-Reply-To / References value into bare lowercased ids.
+function parseMsgIds(v) {
+  if (!v) return [];
+  const arr = Array.isArray(v) ? v : String(v).split(/\s+/);
+  return arr.map((s) => s.replace(/[<>]/g, "").trim().toLowerCase()).filter(Boolean);
+}
+const bareId = (id) => String(id || "").replace(/[<>]/g, "").trim().toLowerCase();
+
+/**
+ * Decide whether an inbound email is a reply to one of OUR outreach threads, and to which.
+ * Relevant iff it references a Message-ID we sent, OR the sender is an address we emailed.
+ * Returns the conversationId, or null when the mail isn't tied to anyone we've contacted (so
+ * a poller can skip newsletters / unrelated mail — we only ingest lead replies).
+ * @param {{ from, inReplyTo?, references? }} msg
+ */
+export function resolveLeadReply(msg, store) {
+  const from = norm(msg.from);
+  if (!from) return null;
+  const refs = new Set([...parseMsgIds(msg.inReplyTo), ...parseMsgIds(msg.references)]);
+  for (const convo of store.conversations.list((c) => c.channel === "email")) {
+    for (const m of convo.messages || []) {
+      if (m.direction !== "outbound" || !m.sent) continue;
+      if (m.messageId && refs.has(bareId(m.messageId))) return convo.id; // threaded reply
+      if (m.to && norm(m.to) === from) return convo.id; // reply from someone we emailed
+    }
+  }
+  return null;
+}
+
+/**
+ * Ingest a batch of parsed inbound emails, recording ONLY replies from leads we've emailed
+ * (via resolveLeadReply) and skipping everything else.
+ * @param {Array} messages parsed emails ({ from, to?, subject?, body?, messageId?, inReplyTo?, references? })
+ * @param {{ store?, notifier?, notify? }} [opts]
+ */
+export async function ingestInbound(messages, opts = {}) {
+  const store = opts.store || getDataStore();
+  let processed = 0;
+  let skipped = 0;
+  for (const msg of messages || []) {
+    const conversationId = msg.from ? resolveLeadReply(msg, store) : null;
+    if (!conversationId) {
+      skipped += 1;
+      continue;
+    }
+    await recordInboundEmail({ ...msg, conversationId }, opts);
+    processed += 1;
+  }
+  return { processed, skipped };
+}

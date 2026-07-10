@@ -15,6 +15,8 @@
     "build:ext": "cd extension && npm install --no-fund --no-audit && node esbuild.config.js && npx @vscode/vsce package --out talentcore.vsix"
   },
   "dependencies": {
+    "imapflow": "^1.4.6",
+    "mailparser": "^3.9.14",
     "nodemailer": "^8.0.11",
     "react": "^19.2.6",
     "react-dom": "^19.2.6"
