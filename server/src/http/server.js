@@ -51,7 +51,7 @@ export function createServer() {
             personaId: body.personaId,
             task: body.task,
             limits: body.limits || {},
-            preauth: { autoApprove: body.autoApprove === true },
+            preauth: { autoApprove: body.autoApprove === true, safe: body.safeApprove === true },
             model: body.model, // "auto" | model id; validated in resolveModelChoice
           });
           return send(res, 201, { runId, status: "running" });
@@ -154,7 +154,7 @@ export function createServer() {
       // Records only; untrusted content never triggers any outbound action.
       if (req.method === "POST" && parts.length === 2 && parts[0] === "inbound" && parts[1] === "email") {
         const body = await readBody(req);
-        const r = recordInboundEmail(body);
+        const r = await recordInboundEmail(body);
         if (r.ok) return send(res, 201, r.output);
         return send(res, 400, { error: r.error });
       }

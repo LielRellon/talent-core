@@ -12,6 +12,7 @@ export default function StartRunForm({ onStart, disabled }) {
   const [task, setTask] = useState("");
   const [model, setModel] = useState("auto");
   const [autoApprove, setAutoApprove] = useState(false);
+  const [safeApprove, setSafeApprove] = useState(false);
   const [showLimits, setShowLimits] = useState(false);
   const [limits, setLimits] = useState({ maxIterations: "", maxTokens: "", maxWallClockMs: "", maxFilesTouched: "" });
   const [touched, setTouched] = useState(false);
@@ -32,6 +33,7 @@ export default function StartRunForm({ onStart, disabled }) {
       task: task.trim(),
       model,
       autoApprove,
+      safeApprove,
       ...(Object.keys(cleanLimits).length ? { limits: cleanLimits } : {}),
     });
   };
@@ -76,6 +78,16 @@ export default function StartRunForm({ onStart, disabled }) {
       <label className="checkbox">
         <input type="checkbox" checked={autoApprove} onChange={(e) => setAutoApprove(e.target.checked)} />
         Auto-approve gated actions (skip prompts)
+      </label>
+
+      <label className="checkbox">
+        <input
+          type="checkbox"
+          checked={safeApprove}
+          disabled={autoApprove}
+          onChange={(e) => setSafeApprove(e.target.checked)}
+        />
+        Auto-approve only safe actions (web fetch + email to known recipients)
       </label>
 
       <button type="button" className="link-btn" onClick={() => setShowLimits((s) => !s)}>

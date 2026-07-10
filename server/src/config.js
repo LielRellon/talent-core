@@ -57,12 +57,24 @@ export const config = {
   emailDisclosure:
     process.env.EMAIL_DISCLOSURE ||
     "— Sent by an AI assistant on behalf of Talent Core. Reply STOP to opt out.",
+  // Phase F (selective pre-authorization): recipients send_email may reach WITHOUT a per-send
+  // approval when a run opts into "safe auto-approve" mode. Exact addresses or "@domain"
+  // suffixes; defaults to your own team/from addresses. Anyone else still requires approval.
+  safeEmailRecipients: (
+    process.env.SAFE_EMAIL_RECIPIENTS || [process.env.TEAM_EMAIL, process.env.EMAIL_FROM].filter(Boolean).join(",")
+  )
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean),
 
   // --- Human escalation (Phase E): notify_human channels ---
   // Recipients are CONFIG-driven (never agent-supplied) so an agent can't message arbitrary
   // numbers/addresses. Each channel is "available" only when its credentials are present;
   // an escalation is always recorded durably even when no channel is live.
   teamEmail: process.env.TEAM_EMAIL || "",
+  // Restrict which channels notify_human/escalations actually deliver to (e.g. "discord" to
+  // stop team-email copies). Empty = every configured channel. Comma-separated.
+  notifyChannels: (process.env.NOTIFY_CHANNELS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
   slackWebhookUrl: process.env.SLACK_WEBHOOK_URL || "",
   discordWebhookUrl: process.env.DISCORD_WEBHOOK_URL || "",
   telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || "",

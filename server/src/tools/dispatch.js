@@ -17,7 +17,7 @@ import { webFetch } from "./webFetch.js";
 import { CRM_EXECUTORS } from "./crm.js";
 import { OUTREACH_EXECUTORS } from "./sendEmail.js";
 import { NOTIFY_EXECUTORS } from "./notifyHuman.js";
-import { classify, isPreAuthorized } from "../safety/gates.js";
+import { classify, isPreAuthorized, safeAutoApprove } from "../safety/gates.js";
 import { checkFiles } from "../safety/limits.js";
 
 const EXECUTORS = {
@@ -97,8 +97,13 @@ export async function dispatchTool(name, args, ctx) {
     return result;
   }
   if (cls.decision === "gate") {
-    if (isPreAuthorized(cls, ctx.preauth)) {
-      ctx.bus.emit("approval_decision", { callId, approved: true, by: "preauthorized" });
+    const autoBy = isPreAuthorized(cls, ctx.preauth)
+      ? "preauthorized"
+      : safeAutoApprove(cls, args, ctx.preauth)
+        ? "safe-auto"
+        : null;
+    if (autoBy) {
+      ctx.bus.emit("approval_decision", { callId, approved: true, by: autoBy });
     } else {
       ctx.bus.emit("approval_request", { callId, action: cls.action, reason: cls.kind });
       const approved = await ctx.requestApproval(callId, cls.action, cls.kind);

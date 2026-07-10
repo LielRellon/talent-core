@@ -79,3 +79,25 @@ export function isPreAuthorized(cls, preauth = {}) {
   if (Array.isArray(preauth.kinds) && preauth.kinds.includes(cls.kind)) return true;
   return false;
 }
+
+/**
+ * Phase F (selective pre-authorization): under "safe" mode, auto-approve only PROVEN-SAFE
+ * gated actions and still gate everything else. Safe = web_fetch (the URL is already
+ * allow-list-validated; risky URLs are refused, not gated) and send_email to a known-safe
+ * recipient. Destructive/other gated commands (git_push, install, delete) are never auto-approved.
+ * @param {object} cls classify() result
+ * @param {object} args the tool arguments (for the recipient check)
+ * @param {object} preauth { safe?: boolean }
+ */
+export function safeAutoApprove(cls, args, preauth = {}) {
+  if (preauth.safe !== true) return false;
+  if (cls.kind === "network") return true;
+  if (cls.kind === "send_email") return isSafeRecipient(args?.to);
+  return false;
+}
+
+function isSafeRecipient(to) {
+  const addr = String(to || "").trim().toLowerCase();
+  if (!addr) return false;
+  return config.safeEmailRecipients.some((r) => r === addr || (r.startsWith("@") && addr.endsWith(r)));
+}

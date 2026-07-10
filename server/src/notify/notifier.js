@@ -108,9 +108,11 @@ export function createNotifier(cfg = config, { fetchImpl = globalThis.fetch } = 
     email: emailChannel(cfg),
   };
   return {
-    /** Channel names that are configured and ready to deliver. */
+    /** Channel names that are configured and ready to deliver (restricted by cfg.notifyChannels). */
     available() {
-      return Object.keys(channels).filter((c) => channels[c].configured);
+      const ready = Object.keys(channels).filter((c) => channels[c].configured);
+      const allow = cfg.notifyChannels;
+      return Array.isArray(allow) && allow.length ? ready.filter((c) => allow.includes(c)) : ready;
     },
     /** Send via one channel. Throws if the channel is unknown or unconfigured. */
     async send(channel, payload) {

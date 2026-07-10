@@ -2,11 +2,13 @@
 // into the CRM conversation so threads become two-way. An email provider's inbound webhook
 // (or an IMAP poller) posts the parsed message; this attaches it to the right conversation.
 //
-// SECURITY: inbound content is UNTRUSTED. This function ONLY records — it never sends, never
-// notifies, and never triggers any outbound action (prompt-injection / TCPA defense). A human
-// or an agent decides what to do with the reply afterward.
+// SECURITY: inbound content is UNTRUSTED. This path only RECORDS the reply and ALERTS our own
+// team (notify_human → the team's fixed channels, never the sender). It never replies to,
+// emails, or otherwise acts toward the untrusted sender (prompt-injection / TCPA defense).
 
 import { getDataStore } from "../data/store.js";
+import { getNotifier } from "../notify/notifier.js";
+import { notifyHuman } from "../tools/notifyHuman.js";
 
 const norm = (a) => String(a || "").trim().toLowerCase();
 
@@ -15,9 +17,9 @@ const norm = (a) => String(a || "").trim().toLowerCase();
  * Resolution order: explicit conversationId → a lead whose contact matches the sender →
  * otherwise a new "inbound" lead + conversation (so nothing is lost).
  * @param {{ from, to?, subject?, body?, messageId?, conversationId? }} msg
- * @param {{ store? }} [opts]
+ * @param {{ store?, notifier?, notify? }} [opts] `notify:false` skips the team alert.
  */
-export function recordInboundEmail(msg, opts = {}) {
+export async function recordInboundEmail(msg, opts = {}) {
   const store = opts.store || getDataStore();
   const from = norm(msg.from);
   if (!from) return { ok: false, error: "missing_from" };
@@ -50,9 +52,29 @@ export function recordInboundEmail(msg, opts = {}) {
     receivedAt: new Date().toISOString(),
   });
 
-  // The lead replied — advance its status. (Recording only; no outbound is triggered.)
+  // The lead replied — advance its status. (No action is taken toward the sender.)
   if (convo.leadId && store.leads.get(convo.leadId)) {
     store.leads.update(convo.leadId, { status: "responded" });
+  }
+
+  // Alert our own team that a reply came in (fixed channels only, e.g. Discord). Best-effort:
+  // a notify failure must never fail ingestion.
+  if (opts.notify !== false) {
+    const leadName = (convo.leadId && store.leads.get(convo.leadId)?.name) || from;
+    try {
+      await notifyHuman(
+        {
+          kind: "human_decision",
+          summary: `Lead replied: ${leadName}`,
+          details: `${msg.subject ? `Re: ${msg.subject}\n` : ""}${String(msg.body || "").slice(0, 300)}`,
+          relatedType: "conversation",
+          relatedId: convo.id,
+        },
+        { store, notifier: opts.notifier || getNotifier() },
+      );
+    } catch {
+      /* alerting is best-effort */
+    }
   }
 
   return { ok: true, output: { conversationId: convo.id, leadId: convo.leadId ?? null, messages: updated.messages.length } };
